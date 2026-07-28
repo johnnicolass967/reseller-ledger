@@ -1,0 +1,8 @@
+node_modules
+dist
+dev-dist
+*.local
+
+# personal working notes — stay local, never published
+CLAUDE.md
+.claude/
