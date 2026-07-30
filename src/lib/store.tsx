@@ -20,6 +20,8 @@ export type Action =
       productId: string
     }
   | { type: 'markPaid'; saleId: string }
+  | { type: 'deleteSale'; saleId: string }
+  | { type: 'deletePurchase'; purchaseId: string }
   | { type: 'renameProduct'; productId: string; name: string }
   | { type: 'adjustClientDueDays'; clientId: string; delta: number }
   | { type: 'import'; state: State }
@@ -41,8 +43,11 @@ export function stockInfo(state: State, productId: string) {
   const soldCost = sales.reduce((a, s) => a + s.grams * s.costPerGramAtSale, 0)
   const grams = boughtGrams - soldGrams
   const cost = boughtCost - soldCost
-  const avgCostPerGram = grams > 0.0001 ? cost / grams : 0
-  return { grams, avgCostPerGram, value: Math.max(cost, 0) }
+  const hasStock = grams > 0.0001
+  const avgCostPerGram = hasStock ? cost / grams : 0
+  // empty shelf is worth nothing: deleting rows can leave a few cents of
+  // rounding residue in `cost`, and showing it next to 0 g reads as a bug
+  return { grams, avgCostPerGram, value: hasStock ? Math.max(cost, 0) : 0 }
 }
 
 /** Highest stock level this product ever reached — the warehouse's "full" reference. */
@@ -170,6 +175,18 @@ function reducer(state: State, action: Action): State {
           s.id === action.saleId ? { ...s, paid: true, paidDate: new Date().toISOString() } : s,
         ),
       }
+    case 'deleteSale':
+      // grams and their snapshotted cost flow back into stock automatically,
+      // since stock is derived from the remaining rows
+      return { ...state, sales: state.sales.filter(s => s.id !== action.saleId) }
+    case 'deletePurchase': {
+      const purchase = state.purchases.find(p => p.id === action.purchaseId)
+      if (!purchase) return state
+      const after = { ...state, purchases: state.purchases.filter(p => p.id !== action.purchaseId) }
+      // refuse when those grams are already sold — stock would go negative
+      if (stockInfo(after, purchase.productId).grams < -0.0001) return state
+      return after
+    }
     case 'renameProduct': {
       const name = action.name.trim()
       if (!name) return state

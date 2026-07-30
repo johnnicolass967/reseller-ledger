@@ -52,6 +52,23 @@ export function Button(props: ButtonHTMLAttributes<HTMLButtonElement> & { varian
   )
 }
 
+export function TrashIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" />
+    </svg>
+  )
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="text-center text-stone-500 py-12 text-sm">{children}</div>
 }

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { useStore, stockInfo, clientName, productName, saleRevenue } from '../lib/store'
+import { useStore, stockInfo, clientName, productName, saleRevenue, saleProfit } from '../lib/store'
 import type { Sale } from '../types'
-import { fmtDate, fmtEur, fmtGrams, fmtMonth, parseNum } from '../lib/format'
-import { Button, Card, Empty, Input, Label, Select } from '../components/ui'
+import { fmtDate, fmtDateTime, fmtEur, fmtGrams, fmtMonth, parseNum } from '../lib/format'
+import { Button, Card, Empty, Input, Label, Select, TrashIcon } from '../components/ui'
 
 const NEW_CLIENT = '__new__'
 
@@ -134,7 +134,8 @@ export default function Sell() {
 }
 
 function SalesLog() {
-  const { state } = useStore()
+  const { state, dispatch } = useStore()
+  const [openId, setOpenId] = useState<string | null>(null)
   if (state.sales.length === 0) return null
 
   const showProduct = state.products.length > 1
@@ -146,6 +147,17 @@ function SalesLog() {
     byMonth.set(key, [...(byMonth.get(key) ?? []), s])
   }
   const currentKey = new Date().toISOString().slice(0, 7)
+
+  function removeSale(s: Sale) {
+    const ok = confirm(
+      `Eliminare la vendita di ${fmtGrams(s.grams)} a ${clientName(state, s.clientId)} da ${fmtEur(
+        saleRevenue(s),
+      )}?\n\nI grammi tornano in magazzino e il profitto viene ricalcolato.`,
+    )
+    if (!ok) return
+    dispatch({ type: 'deleteSale', saleId: s.id })
+    setOpenId(null)
+  }
 
   return (
     <div className="space-y-3 pt-2">
@@ -162,31 +174,90 @@ function SalesLog() {
                 </span>
               </summary>
               <ul className="divide-y divide-white/5 border-t border-white/5 px-4">
-                {sales.map(s => (
-                  <li key={s.id} className="py-2.5 flex items-center gap-3 text-sm">
-                    <span className="text-stone-500 w-10 shrink-0">{fmtDate(s.date)}</span>
-                    <div className="flex-1 min-w-0">
-                      <div className="truncate">{clientName(state, s.clientId)}</div>
-                      {showProduct && (
-                        <div className="text-xs text-stone-500 truncate">{productName(state, s.productId)}</div>
-                      )}
-                    </div>
-                    <span className="text-stone-400">{fmtGrams(s.grams)}</span>
-                    <span className="tabular-nums w-16 text-right">{fmtEur(saleRevenue(s))}</span>
-                    <span
-                      className={`shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full ${
-                        s.paid ? 'bg-accent/15 text-accent' : 'bg-danger/15 text-danger'
-                      }`}
-                    >
-                      {s.paid ? 'pagato' : 'debito'}
-                    </span>
-                  </li>
-                ))}
+                {sales.map(s => {
+                  const open = openId === s.id
+                  return (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        onClick={() => setOpenId(open ? null : s.id)}
+                        aria-expanded={open}
+                        className="w-full py-2.5 flex items-center gap-2.5 text-sm text-left"
+                      >
+                        <span className="text-stone-500 w-10 shrink-0 tabular-nums">{fmtDate(s.date)}</span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block truncate">{clientName(state, s.clientId)}</span>
+                          <span className="block text-xs text-stone-500 truncate">
+                            {fmtGrams(s.grams)}
+                            {showProduct && ` · ${productName(state, s.productId)}`}
+                          </span>
+                        </span>
+                        <span className="tabular-nums shrink-0">{fmtEur(saleRevenue(s))}</span>
+                        <span
+                          className={`shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full ${
+                            s.paid ? 'bg-accent/15 text-accent' : 'bg-danger/15 text-danger'
+                          }`}
+                        >
+                          {s.paid ? 'pagato' : 'debito'}
+                        </span>
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                          className={`w-3 h-3 shrink-0 text-stone-600 transition-transform ${open ? 'rotate-180' : ''}`}
+                        >
+                          <path d="M6 9l6 6 6-6" />
+                        </svg>
+                      </button>
+                      {open && <SaleDetail sale={s} onDelete={() => removeSale(s)} />}
+                    </li>
+                  )
+                })}
               </ul>
             </details>
           </Card>
         )
       })}
+    </div>
+  )
+}
+
+/** The app's arithmetic, laid open: what the client paid, what it cost, what's left. */
+function SaleDetail({ sale, onDelete }: { sale: Sale; onDelete: () => void }) {
+  const revenue = saleRevenue(sale)
+  const cost = sale.grams * sale.costPerGramAtSale
+  const profit = saleProfit(sale)
+
+  return (
+    <div className="animate-fadeup mb-3 rounded-xl bg-panel2 border border-white/5 p-3 space-y-1.5">
+      <div className="text-[11px] uppercase tracking-widest text-stone-500">{fmtDateTime(sale.date)}</div>
+      <Row label="Grammi venduti" value={fmtGrams(sale.grams)} />
+      <Row label="Prezzo al grammo" value={fmtEur(sale.pricePerGram)} />
+      <div className="border-t border-white/5 pt-1.5">
+        <Row label={sale.paid ? 'Incassato dal cliente' : 'Da incassare (debito)'} value={fmtEur(revenue)} />
+        <Row
+          label={`Costo merce (${fmtGrams(sale.grams)} × ${fmtEur(sale.costPerGramAtSale)}/g)`}
+          value={`− ${fmtEur(cost)}`}
+        />
+      </div>
+      <div className="border-t border-white/5 pt-1.5">
+        <Row label="Profitto" value={fmtEur(profit)} accent={profit >= 0} danger={profit < 0} big />
+      </div>
+      {sale.paid && sale.paidDate && (
+        <div className="text-xs text-stone-500 pt-0.5">Pagato il {fmtDate(sale.paidDate)}</div>
+      )}
+      <button
+        type="button"
+        onClick={onDelete}
+        className="mt-2 w-full flex items-center justify-center gap-2 rounded-xl border border-danger/40 text-danger py-2.5 text-sm font-medium active:scale-[0.98] transition"
+      >
+        <TrashIcon />
+        Elimina vendita
+      </button>
     </div>
   )
 }
@@ -205,12 +276,12 @@ function Row({
   big?: boolean
 }) {
   return (
-    <div className="flex justify-between items-center">
+    <div className="flex justify-between items-center gap-3">
       <span className="text-sm text-stone-400">{label}</span>
       <span
-        className={`tabular-nums ${big ? 'text-xl font-semibold' : ''} ${accent ? 'text-accent' : ''} ${
-          danger ? 'text-danger' : ''
-        }`}
+        className={`tabular-nums shrink-0 whitespace-nowrap ${big ? 'text-xl font-semibold' : ''} ${
+          accent ? 'text-accent' : ''
+        } ${danger ? 'text-danger' : ''}`}
       >
         {value}
       </span>

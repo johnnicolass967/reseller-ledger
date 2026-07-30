@@ -26,6 +26,15 @@ export function fmtDate(iso: string): string {
   return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })
 }
 
+/** "30 luglio 2026, 14:05" — for the sale detail panel. */
+export function fmtDateTime(iso: string): string {
+  const d = new Date(iso)
+  return `${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}, ${d.toLocaleTimeString(
+    'it-IT',
+    { hour: '2-digit', minute: '2-digit' },
+  )}`
+}
+
 /** Parse user input accepting both comma and dot as decimal separator. */
 export function parseNum(s: string): number {
   const n = parseFloat(s.trim().replace(',', '.'))

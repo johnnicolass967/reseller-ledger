@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useStore, stockInfo, stockPeak } from '../lib/store'
+import type { Purchase } from '../types'
 import { fmtEur, fmtGrams, fmtDate, parseNum } from '../lib/format'
-import { Button, Card, Input, Label, Select } from '../components/ui'
+import { Button, Card, Input, Label, Select, TrashIcon } from '../components/ui'
 import Warehouse from '../components/Warehouse'
 
 const NEW_PRODUCT = '__new__'
@@ -15,6 +16,7 @@ export default function Stock() {
   const [saved, setSaved] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
+  const [delMsg, setDelMsg] = useState('')
 
   // after creating a product via "+ nuovo", select it
   useEffect(() => {
@@ -48,6 +50,18 @@ export default function Stock() {
     setCost('')
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
+  }
+
+  function removePurchase(p: Purchase) {
+    // those grams may already be sold — removing the purchase would leave
+    // negative stock, so refuse instead of silently corrupting the numbers
+    if (p.grams > stock.grams + 0.0001) {
+      setDelMsg('Non puoi eliminare questo acquisto: parte di quei grammi è già stata venduta.')
+      return
+    }
+    if (!confirm(`Eliminare l'acquisto di ${fmtGrams(p.grams)} da ${fmtEur(p.totalCost)}?`)) return
+    dispatch({ type: 'deletePurchase', purchaseId: p.id })
+    setDelMsg('')
   }
 
   function startRename() {
@@ -180,13 +194,22 @@ export default function Stock() {
           <h2 className="font-semibold mb-2">Acquisti recenti</h2>
           <ul className="divide-y divide-white/5">
             {recent.map(p => (
-              <li key={p.id} className="py-2.5 flex justify-between text-sm">
-                <span className="text-stone-500">{fmtDate(p.date)}</span>
-                <span>{fmtGrams(p.grams)}</span>
+              <li key={p.id} className="py-2.5 flex items-center gap-3 text-sm">
+                <span className="text-stone-500 w-10 shrink-0 tabular-nums">{fmtDate(p.date)}</span>
+                <span className="flex-1">{fmtGrams(p.grams)}</span>
                 <span className="tabular-nums">{fmtEur(p.totalCost)}</span>
+                <button
+                  type="button"
+                  onClick={() => removePurchase(p)}
+                  aria-label={`Elimina acquisto del ${fmtDate(p.date)}`}
+                  className="shrink-0 text-stone-600 p-1 -m-1 active:scale-90 transition"
+                >
+                  <TrashIcon className="w-4 h-4" />
+                </button>
               </li>
             ))}
           </ul>
+          {delMsg && <p className="text-sm text-danger mt-2">{delMsg}</p>}
         </Card>
       )}
     </div>

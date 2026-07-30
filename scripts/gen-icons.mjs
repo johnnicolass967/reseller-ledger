@@ -1,5 +1,5 @@
 // Generates public/icon-192.png and public/icon-512.png with zero dependencies:
-// a dark rounded square with an emerald dot — enough for a clean install icon.
+// a dark rounded square holding a gold warehouse with crates stacked inside.
 import { deflateSync } from 'node:zlib'
 import { writeFileSync, mkdirSync } from 'node:fs'
 
@@ -52,24 +52,40 @@ function png(size, pixelAt) {
 }
 
 const BG = [0x14, 0x10, 0x0a]
-const DOT = [0xd8, 0xa8, 0x40]
-const DOT2 = [0xf0, 0xd4, 0x88]
+const GOLD = [0xd8, 0xa8, 0x40]
+const CRATE = [0xf0, 0xd4, 0x88]
+
+// Warehouse drawn in a 0..1 design space, then shrunk about the centre so the
+// whole thing survives the circular crop Android applies to maskable icons.
+const SAFE = 0.85
+const ROOF_TOP = 0.15
+const ROOF_BASE = 0.43
+const ROOF_HALF = 0.44
+const FLOOR_TOP = 0.8
+// [x0, y0, x1, y1] — three crates on the floor, two stacked on top
+const CRATES = [
+  [0.225, 0.66, 0.39, 0.795],
+  [0.412, 0.66, 0.577, 0.795],
+  [0.599, 0.66, 0.764, 0.795],
+  [0.3185, 0.515, 0.4835, 0.65],
+  [0.5055, 0.515, 0.6705, 0.65],
+]
+const STRAP = 0.014 // half-thickness of the dark band across each crate
 
 function makeIcon(size) {
   const r = size * 0.22 // corner radius
-  const cx = size * 0.5
-  const cy = size * 0.47
-  const cr = size * 0.3
-  const c2x = size * 0.7
-  const c2y = size * 0.27
-  const c2r = size * 0.1
 
   const inRoundedRect = (x, y) => {
     const dx = Math.max(r - x, x - (size - r), 0)
     const dy = Math.max(r - y, y - (size - r), 0)
     return dx * dx + dy * dy <= r * r
   }
-  const inCircle = (x, y, ccx, ccy, ccr) => (x - ccx) ** 2 + (y - ccy) ** 2 <= ccr * ccr
+  const inRect = (u, v, u0, v0, u1, v1) => u >= u0 && u <= u1 && v >= v0 && v <= v1
+  const inRoof = (u, v) => {
+    if (v < ROOF_TOP || v > ROOF_BASE) return false
+    const half = ((v - ROOF_TOP) / (ROOF_BASE - ROOF_TOP)) * ROOF_HALF
+    return Math.abs(u - 0.5) <= half
+  }
 
   return png(size, (px, py) => {
     // 2x2 supersampling for smooth edges
@@ -81,8 +97,19 @@ function makeIcon(size) {
         let c = [0, 0, 0, 0]
         if (inRoundedRect(x, y)) {
           c = [...BG, 255]
-          if (inCircle(x, y, cx, cy, cr)) c = [...DOT, 255]
-          if (inCircle(x, y, c2x, c2y, c2r)) c = [...DOT2, 255]
+          const u = (x / size - 0.5) / SAFE + 0.5
+          const v = (y / size - 0.5) / SAFE + 0.5
+          const structure =
+            inRoof(u, v) ||
+            inRect(u, v, 0.13, ROOF_BASE, 0.185, FLOOR_TOP) || // left wall
+            inRect(u, v, 0.815, ROOF_BASE, 0.87, FLOOR_TOP) || // right wall
+            inRect(u, v, 0.1, FLOOR_TOP, 0.9, 0.855) // floor
+          if (structure) c = [...GOLD, 255]
+          for (const [u0, v0, u1, v1] of CRATES) {
+            if (inRect(u, v, u0, v0, u1, v1)) {
+              c = Math.abs(v - (v0 + v1) / 2) <= STRAP ? [...BG, 255] : [...CRATE, 255]
+            }
+          }
         }
         acc = acc.map((v, i) => v + c[i])
       }
