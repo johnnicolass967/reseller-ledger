@@ -9,7 +9,7 @@ const NEW_CLIENT = '__new__'
 export default function Sell() {
   const { state, dispatch } = useStore()
 
-  const [productId, setProductId] = useState(state.products[0]?.id ?? '')
+  const [selectedProductId, setProductId] = useState(state.products[0]?.id ?? '')
   const [grams, setGrams] = useState('')
   const [price, setPrice] = useState('')
   const [clientId, setClientId] = useState(state.clients.length ? state.clients[0].id : NEW_CLIENT)
@@ -21,6 +21,10 @@ export default function Sell() {
     return <Empty>Prima aggiungi un acquisto nella Scorta.</Empty>
   }
 
+  // the selected product can be deleted from Scorta while this screen holds its id
+  const productId = state.products.some(pr => pr.id === selectedProductId)
+    ? selectedProductId
+    : (state.products[0]?.id ?? '')
   const stock = productId ? stockInfo(state, productId) : { grams: 0, avgCostPerGram: 0, value: 0 }
 
   const g = parseNum(grams)

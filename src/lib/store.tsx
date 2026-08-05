@@ -23,6 +23,7 @@ export type Action =
   | { type: 'deleteSale'; saleId: string }
   | { type: 'deletePurchase'; purchaseId: string }
   | { type: 'renameProduct'; productId: string; name: string }
+  | { type: 'deleteProduct'; productId: string }
   | { type: 'adjustClientDueDays'; clientId: string; delta: number }
   | { type: 'import'; state: State }
 
@@ -195,6 +196,15 @@ function reducer(state: State, action: Action): State {
         products: state.products.map(p => (p.id === action.productId ? { ...p, name } : p)),
       }
     }
+    case 'deleteProduct':
+      // takes its whole history with it: purchases, sales, and therefore any
+      // debts those sales carried. Clients survive — they buy other products.
+      return {
+        ...state,
+        products: state.products.filter(p => p.id !== action.productId),
+        purchases: state.purchases.filter(p => p.productId !== action.productId),
+        sales: state.sales.filter(s => s.productId !== action.productId),
+      }
     case 'adjustClientDueDays':
       return {
         ...state,

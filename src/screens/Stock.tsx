@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 import { useStore, stockInfo, stockPeak } from '../lib/store'
 import type { Purchase } from '../types'
 import { fmtEur, fmtGrams, fmtDate, parseNum } from '../lib/format'
-import { Button, Card, Input, Label, Select, TrashIcon } from '../components/ui'
+import { Button, Card, Input, Label, TrashIcon } from '../components/ui'
 import Warehouse from '../components/Warehouse'
-
-const NEW_PRODUCT = '__new__'
+import ProductPicker, { NEW_PRODUCT } from '../components/ProductPicker'
 
 export default function Stock() {
   const { state, dispatch } = useStore()
@@ -14,8 +13,6 @@ export default function Stock() {
   const [grams, setGrams] = useState('')
   const [cost, setCost] = useState('')
   const [saved, setSaved] = useState(false)
-  const [renaming, setRenaming] = useState(false)
-  const [renameValue, setRenameValue] = useState('')
   const [delMsg, setDelMsg] = useState('')
 
   // after creating a product via "+ nuovo", select it
@@ -64,17 +61,6 @@ export default function Stock() {
     setDelMsg('')
   }
 
-  function startRename() {
-    setRenameValue(state.products.find(p => p.id === productId)?.name ?? '')
-    setRenaming(true)
-  }
-
-  function saveRename() {
-    if (!renameValue.trim()) return
-    dispatch({ type: 'renameProduct', productId, name: renameValue })
-    setRenaming(false)
-  }
-
   const recent = [...state.purchases]
     .reverse()
     .filter(p => !isNew && p.productId === productId)
@@ -82,64 +68,7 @@ export default function Stock() {
 
   return (
     <div className="space-y-4">
-      {state.products.length > 0 &&
-        (renaming ? (
-          <div className="flex gap-2">
-            <Input
-              autoFocus
-              placeholder="Nome prodotto"
-              value={renameValue}
-              onChange={e => setRenameValue(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') saveRename()
-                if (e.key === 'Escape') setRenaming(false)
-              }}
-            />
-            <button
-              onClick={saveRename}
-              disabled={!renameValue.trim()}
-              className="shrink-0 w-12 rounded-xl bg-accent text-amber-950 font-bold text-lg active:scale-95 transition disabled:opacity-40"
-            >
-              ✓
-            </button>
-            <button
-              onClick={() => setRenaming(false)}
-              className="shrink-0 w-12 rounded-xl bg-panel2 border border-white/10 text-stone-400 active:scale-95 transition"
-            >
-              ✕
-            </button>
-          </div>
-        ) : (
-          <div className="flex gap-2">
-            <Select value={productId} onChange={e => setProductId(e.target.value)}>
-              {state.products.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-              <option value={NEW_PRODUCT}>+ Nuovo prodotto…</option>
-            </Select>
-            {!isNew && (
-              <button
-                onClick={startRename}
-                aria-label="Rinomina prodotto"
-                className="shrink-0 w-12 rounded-xl bg-panel2 border border-white/10 text-stone-400 active:scale-95 transition"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="w-5 h-5 mx-auto"
-                >
-                  <path d="M17 3a2.85 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
-                </svg>
-              </button>
-            )}
-          </div>
-        ))}
+      {state.products.length > 0 && <ProductPicker value={productId} onChange={setProductId} />}
 
       <Card className="bg-gradient-to-b from-panel2 to-panel">
         <div className="text-[11px] uppercase tracking-widest text-stone-500">
